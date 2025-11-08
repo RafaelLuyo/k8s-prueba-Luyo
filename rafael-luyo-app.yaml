@@ -1,0 +1,109 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rafael-luyo
+  labels:
+    name: rafael-luyo
+---
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: luyo-rafael-configmap
+  namespace: rafael-luyo
+data:
+  
+  prueba.log: |
+    Lorem Ipsum passages, and more recently with desktop publishing software like Aldus PageMaker including versions of Lorem Ipsum.
+---
+
+apiVersion: v1
+kind: Secret
+metadata:
+  name: luyo-rafael-secret
+  namespace: rafael-luyo
+type: Opaque
+data:
+  apellido-paterno: THV5bw== ## Luyo en base 64  :)
+  apellido-materno: UmFtaXJleg== ## Ramirez en base 64 :)
+---
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: luyo-rafael-deployment
+  namespace: rafael-luyo
+spec:
+  replicas: 2 
+  selector:
+    matchLabels:
+      app: flask-app
+  template:
+    metadata:
+      labels:
+        app: flask-app
+    spec:
+      containers:
+      - name: flask-container
+        image: rafaelmao/scale-flask-modificada:v1 
+        ports:
+        - containerPort: 5000 
+        
+        
+        volumeMounts:
+        - name: config-volume
+          mountPath: /etc/config
+        
+       
+        env:
+        - name: APELLIDO_PATERNO
+          valueFrom:
+            secretKeyRef:
+              name: luyo-rafael-secret
+              key: apellido-paterno
+        - name: APELLIDO_MATERNO
+          valueFrom:
+            secretKeyRef:
+              name: luyo-rafael-secret
+              key: apellido-materno
+
+      volumes:
+      - name: config-volume
+        configMap:
+          name: luyo-rafael-configmap
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: luyo-rafael-service
+  namespace: rafael-luyo
+spec:
+  type: LoadBalancer 
+  selector:
+    app: flask-app 
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 5000 
+---
+
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: luyo-rafael-cronjob
+  namespace: rafael-luyo
+spec:
+  schedule: "*/4 * * * *" 
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: curl-checker            
+            image: curlimages/curl:latest 
+            args:
+            - /bin/sh
+            - -c
+            - 'curl http://luyo-rafael-service.rafael-luyo.svc.cluster.local'
+          restartPolicy: OnFailure
